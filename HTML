@@ -1,0 +1,299 @@
+&lt;!DOCTYPE html&gt;
+&lt;html lang="hi"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8" /&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+  &lt;title&gt;इमेज अपलोडर&lt;/title&gt;
+  &lt;style&gt;
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f4f6fb;
+      display: flex;
+      justify-content: center;
+      color: #1f2937;
+    }
+    .uploader {
+      width: 100%;
+      max-width: 640px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+    .uploader h2 { margin: 0 0 6px; font-size: 22px; }
+    .uploader p.sub { margin: 0 0 18px; color: #6b7280; font-size: 14px; }
+
+    .drop-zone {
+      border: 2px dashed #6366f1;
+      border-radius: 12px;
+      padding: 36px 16px;
+      text-align: center;
+      background: #eef2ff;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .drop-zone.dragover {
+      background: #e0e7ff;
+      border-color: #4338ca;
+    }
+    .drop-zone strong { color: #4338ca; }
+    .drop-zone small { display: block; margin-top: 8px; color: #6b7280; }
+
+    .alert {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .alert.error { background: #fee2e2; color: #991b1b; display: block; }
+    .alert.success { background: #dcfce7; color: #166534; display: block; }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .preview-item {
+      position: relative;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f9fafb;
+    }
+    .preview-item img {
+      width: 100%;
+      height: 110px;
+      object-fit: cover;
+      display: block;
+    }
+    .preview-meta {
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .preview-meta .name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+    .preview-meta .size { color: #6b7280; }
+    .remove-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(17, 24, 39, 0.75);
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .progress-wrap {
+      margin-top: 16px;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #4f46e5;
+      transition: width 0.2s;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: #4f46e5; color: #fff; }
+    .btn-primary:disabled { background: #a5b4fc; cursor: not-allowed; }
+    .btn-secondary { background: #e5e7eb; color: #1f2937; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="uploader"&gt;
+    &lt;h2&gt;इमेज अपलोड करें&lt;/h2&gt;
+    &lt;p class="sub"&gt;एक या एक से ज़्यादा इमेज चुनें या यहाँ ड्रैग करें।&lt;/p&gt;
+
+    &lt;div class="drop-zone" id="dropZone"&gt;
+      &lt;div&gt;&lt;strong&gt;फ़ाइल चुनने के लिए क्लिक करें&lt;/strong&gt; या यहाँ ड्रैग एंड ड्रॉप करें&lt;/div&gt;
+      &lt;small&gt;JPG, PNG, GIF, WebP • अधिकतम 5 MB प्रति इमेज&lt;/small&gt;
+      &lt;input type="file" id="fileInput" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden /&gt;
+    &lt;/div&gt;
+
+    &lt;div class="alert" id="alertBox"&gt;&lt;/div&gt;
+    &lt;div class="preview-grid" id="previewGrid"&gt;&lt;/div&gt;
+
+    &lt;div class="progress-wrap" id="progressWrap"&gt;
+      &lt;div class="progress-bar" id="progressBar"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class="actions"&gt;
+      &lt;button class="btn btn-primary" id="uploadBtn" disabled&gt;अपलोड करें&lt;/button&gt;
+      &lt;button class="btn btn-secondary" id="clearBtn"&gt;सभी हटाएं&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const previewGrid = document.getElementById("previewGrid");
+    const alertBox = document.getElementById("alertBox");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressBar = document.getElementById("progressBar");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+    let selectedFiles = [];
+
+    function showAlert(message, type) {
+      alertBox.textContent = message;
+      alertBox.className = "alert " + type;
+    }
+
+    function clearAlert() {
+      alertBox.textContent = "";
+      alertBox.className = "alert";
+    }
+
+    function formatSize(bytes) {
+      if (bytes &lt; 1024) return bytes + " B";
+      if (bytes &lt; 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function addFiles(fileList) {
+      clearAlert();
+      const errors = [];
+
+      Array.from(fileList).forEach((file) =&gt; {
+        if (!ALLOWED_TYPES.includes(file.type)) {
+          errors.push(file.name + ": केवल JPG, PNG, GIF या WebP फ़ाइलें ही मान्य हैं।");
+          return;
+        }
+        if (file.size &gt; MAX_SIZE_BYTES) {
+          errors.push(file.name + ": फ़ाइल 5 MB से बड़ी है।");
+          return;
+        }
+        selectedFiles.push(file);
+      });
+
+      if (errors.length &gt; 0) {
+        showAlert(errors.join(" "), "error");
+      }
+      renderPreviews();
+    }
+
+    function renderPreviews() {
+      previewGrid.innerHTML = "";
+      selectedFiles.forEach((file, index) =&gt; {
+        const card = document.createElement("div");
+        card.className = "preview-item";
+
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        img.onload = () =&gt; URL.revokeObjectURL(img.src);
+
+        const meta = document.createElement("div");
+        meta.className = "preview-meta";
+        meta.innerHTML =
+          '&lt;div class="name"&gt;&lt;/div&gt;&lt;div class="size"&gt;' + formatSize(file.size) + "&lt;/div&gt;";
+        meta.querySelector(".name").textContent = file.name;
+
+        const btn = document.createElement("button");
+        btn.className = "remove-btn";
+        btn.type = "button";
+        btn.textContent = "×";
+        btn.title = "हटाएं";
+        btn.addEventListener("click", () =&gt; {
+          selectedFiles.splice(index, 1);
+          renderPreviews();
+        });
+
+        card.appendChild(img);
+        card.appendChild(meta);
+        card.appendChild(btn);
+        previewGrid.appendChild(card);
+      });
+
+      uploadBtn.disabled = selectedFiles.length === 0;
+    }
+
+    dropZone.addEventListener("click", () =&gt; fileInput.click());
+    fileInput.addEventListener("change", (e) =&gt; {
+      addFiles(e.target.files);
+      fileInput.value = "";
+    });
+
+    dropZone.addEventListener("dragover", (e) =&gt; {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone.addEventListener("dragleave", () =&gt; dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) =&gt; {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      addFiles(e.dataTransfer.files);
+    });
+
+    clearBtn.addEventListener("click", () =&gt; {
+      selectedFiles = [];
+      clearAlert();
+      progressWrap.style.display = "none";
+      progressBar.style.width = "0%";
+      renderPreviews();
+    });
+
+    uploadBtn.addEventListener("click", () =&gt; {
+      if (selectedFiles.length === 0) return;
+
+      // असली सर्वर पर अपलोड करने के लिए नीचे वाला FormData कोड इस्तेमाल करें:
+      // const formData = new FormData();
+      // selectedFiles.forEach((f) =&gt; formData.append("images", f));
+      // fetch("/api/upload", { method: "POST", body: formData });
+
+      progressWrap.style.display = "block";
+      progressBar.style.width = "0%";
+      uploadBtn.disabled = true;
+
+      let progress = 0;
+      const timer = setInterval(() =&gt; {
+        progress += 15;
+        if (progress &gt;= 100) {
+          progress = 100;
+          progressBar.style.width = "100%";
+          clearInterval(timer);
+          showAlert(selectedFiles.length + " इमेज सफलतापूर्वक अपलोड हो गईं! (डेमो)", "success");
+          uploadBtn.disabled = false;
+        } else {
+          progressBar.style.width = progress + "%";
+        }
+      }, 150);
+    });
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
